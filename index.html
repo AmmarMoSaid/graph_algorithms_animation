@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رسوم متحركة - خوارزميات الرسم البياني</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f1a;
+    --bg2: #131627;
+    --bg3: #1a1f35;
+    --border: #2a3050;
+    --accent1: #4f8ef7;
+    --accent2: #f7c94f;
+    --accent3: #4ff79a;
+    --accent4: #f74f7a;
+    --accent5: #bf4ff7;
+    --text: #e8ecf8;
+    --text2: #8892b0;
+    --node-default-fill: #1e2540;
+    --node-default-stroke: #4f8ef7;
+    --node-visiting-fill: #2d1f00;
+    --node-visiting-stroke: #f7c94f;
+    --node-visited-fill: #0d2a1e;
+    --node-visited-stroke: #4ff79a;
+    --node-path-fill: #2a1530;
+    --node-path-stroke: #bf4ff7;
+    --edge-default: #2a3050;
+    --edge-active: #f7c94f;
+    --edge-done: #4ff79a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Cairo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── HEADER ─────────────────────────────────────────── */
+  .header {
+    background: linear-gradient(135deg, #0d0f1a 0%, #151a30 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .header-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent1), var(--accent5));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .header-text h1 { font-size: 16px; font-weight: 700; color: var(--text); }
+  .header-text p  { font-size: 11px; color: var(--text2); }
+  .algo-tabs {
+    display: flex; gap: 6px; margin-right: auto;
+  }
+  .algo-tab {
+    padding: 7px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg2);
+    color: var(--text2);
+    font-family: 'Cairo', sans-serif;
+    font-size: 12px; font-weight: 600;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .algo-tab:hover { border-color: var(--accent1); color: var(--text); }
+  .algo-tab.active-dfs  { background: rgba(79,142,247,.15); border-color: var(--accent1); color: var(--accent1); }
+  .algo-tab.active-bfs  { background: rgba(247,201,79,.15); border-color: var(--accent2); color: var(--accent2); }
+  .algo-tab.active-dijk { background: rgba(191,79,247,.15); border-color: var(--accent5); color: var(--accent5); }
+
+  /* ─── LAYOUT ──────────────────────────────────────────── */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 0;
+    height: calc(100vh - 65px);
+  }
+
+  /* ─── CANVAS AREA ─────────────────────────────────────── */
+  .canvas-wrap {
+    display: flex; flex-direction: column;
+    padding: 1rem;
+    gap: 1rem;
+    overflow: hidden;
+  }
+
+  .controls-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg2);
+    color: var(--text);
+    font-family: 'Cairo', sans-serif;
+    font-size: 12px; font-weight: 600;
+    cursor: pointer;
+    transition: all .2s;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent1); color: var(--accent1); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn.primary { background: var(--accent1); border-color: var(--accent1); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: #3a78e8; }
+  .btn.danger  { background: rgba(247,79,122,.15); border-color: var(--accent4); color: var(--accent4); }
+
+  .speed-wrap {
+    display: flex; align-items: center; gap: 6px; margin-right: auto;
+    font-size: 11px; color: var(--text2);
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 80px; height: 4px;
+    background: var(--border); border-radius: 2px; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%; background: var(--accent1); cursor: pointer;
+  }
+
+  .svg-container {
+    flex: 1;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  #mainSvg {
+    width: 100%; height: 100%;
+  }
+
+  /* grid bg */
+  .svg-container::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: .3;
+    pointer-events: none;
+    border-radius: 14px;
+  }
+
+  /* ─── LOG ─────────────────────────────────────────────── */
+  .log-wrap {
+    height: 130px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow-y: auto;
+    padding: 8px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+  }
+  .log-row {
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(42,48,80,.5);
+    display: flex; gap: 8px; align-items: baseline;
+  }
+  .log-step { color: var(--text2); min-width: 30px; }
+  .log-msg.info    { color: var(--accent1); }
+  .log-msg.success { color: var(--accent3); }
+  .log-msg.warn    { color: var(--accent2); }
+  .log-msg.path    { color: var(--accent5); }
+
+  /* ─── SIDEBAR ─────────────────────────────────────────── */
+  .sidebar {
+    border-left: 1px solid var(--border);
+    background: var(--bg2);
+    padding: 1rem;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+
+  .panel {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .panel-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text2);
+    margin-bottom: 10px;
+  }
+
+  .stat-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 4px 0;
+    font-size: 12px;
+  }
+  .stat-label { color: var(--text2); }
+  .stat-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .stat-val.accent1 { color: var(--accent1); }
+  .stat-val.accent2 { color: var(--accent2); }
+  .stat-val.accent3 { color: var(--accent3); }
+  .stat-val.accent5 { color: var(--accent5); }
+
+  .order-display {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent3);
+    line-height: 1.8;
+    word-break: break-all;
+    min-height: 20px;
+  }
+  .order-display.empty { color: var(--text2); font-style: italic; }
+
+  /* data structure visualizer */
+  .ds-title { font-size: 10px; color: var(--text2); margin-bottom: 6px; }
+  .ds-items {
+    display: flex; flex-wrap: wrap; gap: 4px;
+    min-height: 28px;
+  }
+  .ds-item {
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 700;
+    animation: popIn .2s ease;
+  }
+  .ds-item.stack { background: rgba(79,142,247,.2); border: 1px solid var(--accent1); color: var(--accent1); }
+  .ds-item.queue { background: rgba(247,201,79,.2); border: 1px solid var(--accent2); color: var(--accent2); }
+  .ds-item.dist  { background: rgba(191,79,247,.2); border: 1px solid var(--accent5); color: var(--accent5); font-size: 10px; }
+
+  @keyframes popIn {
+    from { transform: scale(.6); opacity: 0; }
+    to   { transform: scale(1);  opacity: 1; }
+  }
+
+  /* legend */
+  .legend { display: flex; flex-direction: column; gap: 6px; }
+  .leg-item { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+  .leg-dot {
+    width: 14px; height: 14px; border-radius: 50%; border: 2px solid; flex-shrink: 0;
+  }
+
+  /* complexity table */
+  .cmp-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  .cmp-table th {
+    padding: 5px 6px; text-align: right;
+    color: var(--text2); font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+  .cmp-table td {
+    padding: 5px 6px;
+    font-family: 'JetBrains Mono', monospace;
+    border-bottom: 1px solid rgba(42,48,80,.4);
+  }
+  .cmp-table tr:last-child td { border-bottom: none; }
+  .tag {
+    display: inline-block; padding: 1px 6px; border-radius: 4px;
+    font-size: 9.5px; font-weight: 700;
+  }
+  .tag-blue  { background: rgba(79,142,247,.2);  color: var(--accent1); }
+  .tag-gold  { background: rgba(247,201,79,.2);  color: var(--accent2); }
+  .tag-purple{ background: rgba(191,79,247,.2); color: var(--accent5); }
+
+  /* ─── SVG NODE STYLES (applied via JS) ─────────────────── */
+  .node-circle { transition: all .35s ease; cursor: default; }
+  .node-label  { font-family: 'Cairo', sans-serif; font-weight: 700; pointer-events: none; }
+  .edge-line   { transition: stroke .3s ease, stroke-width .3s ease; }
+  .edge-weight {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; fill: var(--text2); pointer-events: none;
+  }
+
+  /* ─── Dijkstra dist labels on nodes ───────────────────── */
+  .dist-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; font-weight: 700;
+    fill: var(--accent2);
+    pointer-events: none;
+  }
+
+  /* ─── Progress bar ─────────────────────────────────────── */
+  .progress-bar-wrap {
+    height: 4px; background: var(--border); border-radius: 2px; overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%; background: linear-gradient(90deg, var(--accent1), var(--accent3));
+    border-radius: 2px; transition: width .3s ease;
+    width: 0%;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ─── Tooltip ─────────────────────────────────────────── */
+  #tooltip {
+    position: fixed;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 11px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .15s;
+    z-index: 999;
+    max-width: 200px;
+  }
+
+  /* ─── RESPONSIVE ──────────────────────────────────────── */
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; height: auto; }
+    .sidebar { border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-icon">🕸</div>
+  <div class="header-text">
+    <h1>خوارزميات الرسم البياني - Lecture 9</h1>
+    <p>DFS · BFS · Dijkstra — رسوم متحركة تفاعلية خطوة بخطوة</p>
+  </div>
+  <div class="algo-tabs">
+    <button class="algo-tab active-dfs" id="tab-dfs" onclick="selectAlgo('dfs')">DFS</button>
+    <button class="algo-tab" id="tab-bfs" onclick="selectAlgo('bfs')">BFS</button>
+    <button class="algo-tab" id="tab-dijk" onclick="selectAlgo('dijk')">Dijkstra</button>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="layout">
+
+  <!-- CANVAS -->
+  <div class="canvas-wrap">
+    <div class="controls-bar">
+      <button class="btn primary" id="btnPlay" onclick="runAuto()">▶ تشغيل</button>
+      <button class="btn" id="btnStep" onclick="doStep()">⏭ خطوة</button>
+      <button class="btn" id="btnPause" onclick="pause()" disabled>⏸ إيقاف</button>
+      <button class="btn danger" onclick="resetAll()">↺ إعادة</button>
+      <div class="speed-wrap">
+        <span>السرعة</span>
+        <input type="range" id="speedRange" min="1" max="10" value="5">
+        <span id="speedLabel">5</span>
+      </div>
+    </div>
+
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progressBar"></div>
+    </div>
+
+    <div class="svg-container">
+      <svg id="mainSvg" viewBox="0 0 680 420"></svg>
+    </div>
+
+    <div class="log-wrap" id="logWrap">
+      <div class="log-row">
+        <span class="log-step">[0]</span>
+        <span class="log-msg info">اختر خوارزمية واضغط تشغيل أو خطوة...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <!-- Stats -->
+    <div class="panel">
+      <div class="panel-title">📊 الحالة</div>
+      <div class="stat-row"><span class="stat-label">الخوارزمية</span><span class="stat-val accent1" id="statAlgo">DFS</span></div>
+      <div class="stat-row"><span class="stat-label">الخطوة</span><span class="stat-val accent2" id="statStep">0</span></div>
+      <div class="stat-row"><span class="stat-label">العقدة الحالية</span><span class="stat-val accent3" id="statCurrent">-</span></div>
+      <div class="stat-row"><span class="stat-label">المُزارة</span><span class="stat-val" id="statVisited">0 / 8</span></div>
+    </div>
+
+    <!-- Data Structure Visualizer -->
+    <div class="panel">
+      <div class="panel-title">🗂 البنية المستخدمة</div>
+      <div class="ds-title" id="dsTitle">Stack (مكدس)</div>
+      <div class="ds-items" id="dsItems"></div>
+    </div>
+
+    <!-- Visit Order -->
+    <div class="panel">
+      <div class="panel-title">📋 ترتيب الزيارة</div>
+      <div class="order-display empty" id="visitOrder">لم تبدأ...</div>
+    </div>
+
+    <!-- Legend -->
+    <div class="panel">
+      <div class="panel-title">🎨 الدلالة اللونية</div>
+      <div class="legend">
+        <div class="leg-item">
+          <div class="leg-dot" style="background:var(--node-default-fill);border-color:var(--node-default-stroke)"></div>
+          <span>لم تُزر</span>
+        </div>
+        <div class="leg-item">
+          <div class="leg-dot" style="background:var(--node-visiting-fill);border-color:var(--node-visiting-stroke)"></div>
+          <span>قيد الزيارة</span>
+        </div>
+        <div class="leg-item">
+          <div class="leg-dot" style="background:var(--node-visited-fill);border-color:var(--node-visited-stroke)"></div>
+          <span>تمت الزيارة</span>
+        </div>
+        <div class="leg-item">
+          <div class="leg-dot" style="background:var(--node-path-fill);border-color:var(--node-path-stroke)"></div>
+          <span>أقصر مسار (Dijkstra)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Complexity -->
+    <div class="panel">
+      <div class="panel-title">⏱ التعقيد الزمني</div>
+      <table class="cmp-table">
+        <tr><th>الخوارزمية</th><th>الزمن</th><th>البنية</th></tr>
+        <tr>
+          <td><span class="tag tag-blue">DFS</span></td>
+          <td>O(V+E)</td>
+          <td>Stack</td>
+        </tr>
+        <tr>
+          <td><span class="tag tag-gold">BFS</span></td>
+          <td>O(V+E)</td>
+          <td>Queue</td>
+        </tr>
+        <tr>
+          <td><span class="tag tag-purple">Dijkstra</span></td>
+          <td>O(V²)</td>
+          <td>Min-Heap</td>
+        </tr>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<div id="tooltip"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// GRAPH DATA
+// ═══════════════════════════════════════════════════════════════
+const NODES = [
+  { id: 0, x: 120, y: 80,  label: 'A' },
+  { id: 1, x: 340, y: 60,  label: 'B' },
+  { id: 2, x: 560, y: 80,  label: 'C' },
+  { id: 3, x: 80,  y: 220, label: 'D' },
+  { id: 4, x: 240, y: 200, label: 'E' },
+  { id: 5, x: 440, y: 190, label: 'F' },
+  { id: 6, x: 600, y: 220, label: 'G' },
+  { id: 7, x: 340, y: 350, label: 'H' },
+];
+
+// Weighted edges (undirected for display, but Dijkstra treats as directed)
+const EDGES = [
+  { from: 0, to: 1, w: 4  },
+  { from: 0, to: 3, w: 2  },
+  { from: 1, to: 2, w: 5  },
+  { from: 1, to: 4, w: 3  },
+  { from: 1, to: 5, w: 8  },
+  { from: 2, to: 5, w: 2  },
+  { from: 2, to: 6, w: 6  },
+  { from: 3, to: 4, w: 7  },
+  { from: 4, to: 5, w: 1  },
+  { from: 4, to: 7, w: 9  },
+  { from: 5, to: 6, w: 3  },
+  { from: 5, to: 7, w: 4  },
+  { from: 6, to: 7, w: 5  },
+];
+
+// Build adjacency list
+const adjList = {};
+NODES.forEach(n => adjList[n.id] = []);
+EDGES.forEach(e => {
+  adjList[e.from].push({ to: e.to, w: e.w });
+  adjList[e.to].push({ to: e.from, w: e.w });
+});
+
+const TOTAL_NODES = NODES.length;
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let currentAlgo = 'dfs';
+let steps = [];
+let currentStep = -1;
+let isRunning = false;
+let autoTimer = null;
+
+// ═══════════════════════════════════════════════════════════════
+// SVG RENDERING
+// ═══════════════════════════════════════════════════════════════
+const svg = document.getElementById('mainSvg');
+
+function initSVG() {
+  svg.innerHTML = '';
+
+  // Edge group
+  const edgeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  edgeGroup.id = 'edgeGroup';
+  svg.appendChild(edgeGroup);
+
+  // Weight group
+  const weightGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  weightGroup.id = 'weightGroup';
+  svg.appendChild(weightGroup);
+
+  // Dist label group (Dijkstra)
+  const distGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  distGroup.id = 'distGroup';
+  svg.appendChild(distGroup);
+
+  // Node group
+  const nodeGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  nodeGroup.id = 'nodeGroup';
+  svg.appendChild(nodeGroup);
+
+  // Draw edges
+  EDGES.forEach((e, i) => {
+    const n1 = NODES[e.from], n2 = NODES[e.to];
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.id = `edge-${e.from}-${e.to}`;
+    line.setAttribute('x1', n1.x); line.setAttribute('y1', n1.y);
+    line.setAttribute('x2', n2.x); line.setAttribute('y2', n2.y);
+    line.setAttribute('stroke', 'var(--edge-default)');
+    line.setAttribute('stroke-width', '2');
+    line.classList.add('edge-line');
+    edgeGroup.appendChild(line);
+
+    // Weight label
+    const mx = (n1.x + n2.x) / 2, my = (n1.y + n2.y) / 2;
+    const wLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    wLabel.setAttribute('x', mx); wLabel.setAttribute('y', my - 5);
+    wLabel.setAttribute('text-anchor', 'middle');
+    wLabel.classList.add('edge-weight');
+    wLabel.textContent = e.w;
+    weightGroup.appendChild(wLabel);
+  });
+
+  // Draw nodes
+  NODES.forEach(node => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.id = `node-g-${node.id}`;
+
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.id = `node-${node.id}`;
+    circle.setAttribute('cx', node.x); circle.setAttribute('cy', node.y);
+    circle.setAttribute('r', '22');
+    circle.setAttribute('fill', 'var(--node-default-fill)');
+    circle.setAttribute('stroke', 'var(--node-default-stroke)');
+    circle.setAttribute('stroke-width', '2');
+    circle.classList.add('node-circle');
+
+    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.setAttribute('x', node.x); label.setAttribute('y', node.y);
+    label.setAttribute('text-anchor', 'middle'); label.setAttribute('dy', '0.35em');
+    label.setAttribute('font-size', '14'); label.setAttribute('fill', 'var(--text)');
+    label.classList.add('node-label');
+    label.textContent = node.label;
+
+    // Dist label (hidden initially)
+    const distLbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    distLbl.id = `dist-${node.id}`;
+    distLbl.setAttribute('x', node.x); distLbl.setAttribute('y', node.y - 30);
+    distLbl.setAttribute('text-anchor', 'middle');
+    distLbl.classList.add('dist-label');
+    distLbl.textContent = '∞';
+    distLbl.style.display = 'none';
+
+    g.appendChild(circle);
+    g.appendChild(label);
+    nodeGroup.appendChild(g);
+    document.getElementById('distGroup').appendChild(distLbl);
+
+    // Tooltip
+    circle.addEventListener('mouseenter', e => showTooltip(node, e));
+    circle.addEventListener('mouseleave', hideTooltip);
+  });
+}
+
+function setNodeState(id, state) {
+  const circle = document.getElementById(`node-${id}`);
+  if (!circle) return;
+  if (state === 'default') {
+    circle.setAttribute('fill', 'var(--node-default-fill)');
+    circle.setAttribute('stroke', 'var(--node-default-stroke)');
+    circle.setAttribute('stroke-width', '2');
+  } else if (state === 'visiting') {
+    circle.setAttribute('fill', 'var(--node-visiting-fill)');
+    circle.setAttribute('stroke', 'var(--node-visiting-stroke)');
+    circle.setAttribute('stroke-width', '3');
+  } else if (state === 'visited') {
+    circle.setAttribute('fill', 'var(--node-visited-fill)');
+    circle.setAttribute('stroke', 'var(--node-visited-stroke)');
+    circle.setAttribute('stroke-width', '2');
+  } else if (state === 'path') {
+    circle.setAttribute('fill', 'var(--node-path-fill)');
+    circle.setAttribute('stroke', 'var(--node-path-stroke)');
+    circle.setAttribute('stroke-width', '3');
+  }
+}
+
+function setEdgeState(from, to, state) {
+  const e1 = document.getElementById(`edge-${from}-${to}`);
+  const e2 = document.getElementById(`edge-${to}-${from}`);
+  const el = e1 || e2;
+  if (!el) return;
+  if (state === 'active') {
+    el.setAttribute('stroke', 'var(--edge-active)'); el.setAttribute('stroke-width', '3');
+  } else if (state === 'done') {
+    el.setAttribute('stroke', 'var(--edge-done)'); el.setAttribute('stroke-width', '2.5');
+  } else {
+    el.setAttribute('stroke', 'var(--edge-default)'); el.setAttribute('stroke-width', '2');
+  }
+}
+
+function showDistLabel(id, val) {
+  const el = document.getElementById(`dist-${id}`);
+  if (!el) return;
+  el.style.display = '';
+  el.textContent = val === Infinity ? '∞' : val;
+}
+
+function hideAllDistLabels() {
+  NODES.forEach(n => {
+    const el = document.getElementById(`dist-${n.id}`);
+    if (el) el.style.display = 'none';
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STEP GENERATORS — build step list upfront
+// ═══════════════════════════════════════════════════════════════
+
+function buildDFSSteps() {
+  const steps = [];
+  const visited = new Set();
+  const visitOrder = [];
+  const stack = [];
+
+  function dfsRec(v) {
+    visited.add(v);
+    visitOrder.push(v);
+    stack.push(v);
+    steps.push({
+      type: 'visit', node: v,
+      stack: [...stack],
+      visitOrder: [...visitOrder],
+      msg: `زيارة العقدة ${NODES[v].label}`,
+      msgType: 'success'
+    });
+
+    for (let { to } of adjList[v]) {
+      if (!visited.has(to)) {
+        steps.push({
+          type: 'check-edge', from: v, to,
+          stack: [...stack],
+          visitOrder: [...visitOrder],
+          msg: `فحص الحافة ${NODES[v].label}→${NODES[to].label}`,
+          msgType: 'info'
+        });
+        dfsRec(to);
+      }
+    }
+    stack.pop();
+    steps.push({
+      type: 'backtrack', node: v,
+      stack: [...stack],
+      visitOrder: [...visitOrder],
+      msg: `الرجوع (Backtrack) من ${NODES[v].label}`,
+      msgType: 'warn'
+    });
+  }
+
+  for (let i = 0; i < NODES.length; i++) {
+    if (!visited.has(i)) {
+      steps.push({ type: 'start-component', node: i, stack: [], visitOrder: [...visitOrder], msg: `بدء من العقدة ${NODES[i].label}`, msgType: 'warn' });
+      dfsRec(i);
+    }
+  }
+  steps.push({ type: 'done', msg: 'اكتملت DFS ✓', msgType: 'success', visitOrder: [...visitOrder] });
+  return steps;
+}
+
+function buildBFSSteps() {
+  const steps = [];
+  const visited = new Set();
+  const visitOrder = [];
+
+  for (let start = 0; start < NODES.length; start++) {
+    if (visited.has(start)) continue;
+    const queue = [start];
+    visited.add(start);
+
+    steps.push({ type: 'enqueue', node: start, queue: [...queue], visitOrder: [...visitOrder], msg: `إضافة ${NODES[start].label} للطابور`, msgType: 'warn' });
+
+    while (queue.length > 0) {
+      const v = queue.shift();
+      visitOrder.push(v);
+      steps.push({ type: 'visit', node: v, queue: [...queue], visitOrder: [...visitOrder], msg: `زيارة العقدة ${NODES[v].label}`, msgType: 'success' });
+
+      for (let { to } of adjList[v]) {
+        if (!visited.has(to)) {
+          visited.add(to);
+          queue.push(to);
+          steps.push({ type: 'enqueue', node: to, from: v, queue: [...queue], visitOrder: [...visitOrder], msg: `إضافة ${NODES[to].label} للطابور`, msgType: 'info' });
+        }
+      }
+    }
+  }
+  steps.push({ type: 'done', msg: 'اكتملت BFS ✓', msgType: 'success', visitOrder: [...visitOrder] });
+  return steps;
+}
+
+function buildDijkstraSteps(source = 0) {
+  const steps = [];
+  const dist = new Array(NODES.length).fill(Infinity);
+  const visited = new Set();
+  const prev = new Array(NODES.length).fill(null);
+  dist[source] = 0;
+
+  steps.push({
+    type: 'init', dist: [...dist],
+    msg: `تهيئة: المسافة من ${NODES[source].label} = 0، الباقي = ∞`,
+    msgType: 'warn', heap: [source]
+  });
+
+  for (let iter = 0; iter < NODES.length; iter++) {
+    // Pick min dist unvisited
+    let u = -1;
+    for (let i = 0; i < NODES.length; i++) {
+      if (!visited.has(i) && (u === -1 || dist[i] < dist[u])) u = i;
+    }
+    if (u === -1 || dist[u] === Infinity) break;
+    visited.add(u);
+
+    const heap = NODES.map((_, i) => i).filter(i => !visited.has(i));
+    steps.push({
+      type: 'visit', node: u, dist: [...dist], prev: [...prev],
+      visited: new Set(visited),
+      msg: `اختيار العقدة ${NODES[u].label} (أقل مسافة = ${dist[u]})`,
+      msgType: 'success', heap
+    });
+
+    for (let { to, w } of adjList[u]) {
+      if (visited.has(to)) continue;
+      const newDist = dist[u] + w;
+      if (newDist < dist[to]) {
+        const old = dist[to];
+        dist[to] = newDist;
+        prev[to] = u;
+        steps.push({
+          type: 'relax', from: u, to, dist: [...dist], prev: [...prev],
+          visited: new Set(visited),
+          msg: `تحديث مسافة ${NODES[to].label}: ${old === Infinity ? '∞' : old} → ${newDist}`,
+          msgType: 'info', heap: [...heap]
+        });
+      }
+    }
+  }
+
+  // Trace shortest path to all nodes
+  steps.push({ type: 'done', dist: [...dist], prev: [...prev], msg: 'اكتملت Dijkstra ✓', msgType: 'success', heap: [] });
+  return steps;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// APPLY STEP
+// ═══════════════════════════════════════════════════════════════
+let visitedSet = new Set();
+let activeNode = null;
+let doneEdges = new Set();
+let activeEdge = null;
+
+function resetVisuals() {
+  NODES.forEach(n => setNodeState(n.id, 'default'));
+  EDGES.forEach(e => setEdgeState(e.from, e.to, 'default'));
+  hideAllDistLabels();
+  visitedSet = new Set();
+  activeNode = null;
+  doneEdges = new Set();
+  activeEdge = null;
+}
+
+function applyStep(step) {
+  if (!step) return;
+
+  // Clear previous active edge
+  if (activeEdge) {
+    setEdgeState(activeEdge.from, activeEdge.to, doneEdges.has(`${activeEdge.from}-${activeEdge.to}`) ? 'done' : 'default');
+    activeEdge = null;
+  }
+
+  if (currentAlgo === 'dfs') {
+    if (step.type === 'visit') {
+      if (activeNode !== null) setNodeState(activeNode, 'visited');
+      visitedSet.add(step.node);
+      activeNode = step.node;
+      setNodeState(step.node, 'visiting');
+    } else if (step.type === 'check-edge') {
+      activeEdge = { from: step.from, to: step.to };
+      setEdgeState(step.from, step.to, 'active');
+    } else if (step.type === 'backtrack') {
+      setNodeState(step.node, 'visited');
+      if (activeNode === step.node) activeNode = null;
+    }
+    // update DS
+    updateDS('stack', step.stack || []);
+
+  } else if (currentAlgo === 'bfs') {
+    if (step.type === 'visit') {
+      if (activeNode !== null && activeNode !== step.node) setNodeState(activeNode, 'visited');
+      visitedSet.add(step.node);
+      activeNode = step.node;
+      setNodeState(step.node, 'visiting');
+    } else if (step.type === 'enqueue') {
+      setNodeState(step.node, 'visiting');
+      if (step.from !== undefined) {
+        doneEdges.add(`${step.from}-${step.to}`);
+        setEdgeState(step.from, step.node, 'done');
+      }
+    }
+    updateDS('queue', step.queue || []);
+
+  } else if (currentAlgo === 'dijk') {
+    // Show dist labels
+    if (step.dist) {
+      NODES.forEach(n => showDistLabel(n.id, step.dist[n.id]));
+    }
+    if (step.type === 'init') {
+      // nothing extra
+    } else if (step.type === 'visit') {
+      if (activeNode !== null) setNodeState(activeNode, 'visited');
+      visitedSet.add(step.node);
+      activeNode = step.node;
+      setNodeState(step.node, 'visiting');
+    } else if (step.type === 'relax') {
+      activeEdge = { from: step.from, to: step.to };
+      setEdgeState(step.from, step.to, 'active');
+    } else if (step.type === 'done') {
+      // Mark shortest path edges
+      if (step.prev) {
+        NODES.forEach(n => {
+          if (step.prev[n.id] !== null) {
+            setEdgeState(step.prev[n.id], n.id, 'done');
+            setNodeState(n.id, 'path');
+          }
+        });
+        setNodeState(0, 'visiting'); // source stays highlighted
+      }
+    }
+    const heapDisplay = (step.heap || []).map(i => `${NODES[i].label}:${step.dist ? (step.dist[i] === Infinity ? '∞' : step.dist[i]) : '?'}`);
+    updateDS('dist', heapDisplay);
+  }
+
+  if (step.type === 'done') {
+    if (activeNode !== null) setNodeState(activeNode, 'visited');
+  }
+
+  // Visit order
+  if (step.visitOrder && step.visitOrder.length > 0) {
+    const el = document.getElementById('visitOrder');
+    el.classList.remove('empty');
+    el.textContent = step.visitOrder.map(i => NODES[i].label).join(' → ');
+  }
+
+  // Stats
+  document.getElementById('statStep').textContent = currentStep + 1;
+  document.getElementById('statCurrent').textContent = activeNode !== null ? NODES[activeNode].label : '-';
+  document.getElementById('statVisited').textContent = `${visitedSet.size} / ${TOTAL_NODES}`;
+
+  // Progress
+  const pct = ((currentStep + 1) / steps.length) * 100;
+  document.getElementById('progressBar').style.width = pct + '%';
+
+  // Log
+  addLog(currentStep + 1, step.msg, step.msgType || 'info');
+}
+
+function updateDS(type, items) {
+  const container = document.getElementById('dsItems');
+  const titleEl = document.getElementById('dsTitle');
+  container.innerHTML = '';
+
+  if (type === 'stack') {
+    titleEl.textContent = 'Stack (مكدس) — LIFO';
+    [...items].reverse().forEach(i => {
+      const el = document.createElement('div');
+      el.className = 'ds-item stack';
+      el.textContent = NODES[i].label;
+      container.appendChild(el);
+    });
+  } else if (type === 'queue') {
+    titleEl.textContent = 'Queue (طابور) — FIFO';
+    items.forEach(i => {
+      const el = document.createElement('div');
+      el.className = 'ds-item queue';
+      el.textContent = NODES[i].label;
+      container.appendChild(el);
+    });
+  } else if (type === 'dist') {
+    titleEl.textContent = 'Priority Queue (مسافات)';
+    items.forEach(s => {
+      const el = document.createElement('div');
+      el.className = 'ds-item dist';
+      el.textContent = s;
+      container.appendChild(el);
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CONTROLS
+// ═══════════════════════════════════════════════════════════════
+function selectAlgo(algo) {
+  currentAlgo = algo;
+  document.querySelectorAll('.algo-tab').forEach(t => t.className = 'algo-tab');
+  document.getElementById(`tab-${algo}`).className = `algo-tab active-${algo}`;
+  document.getElementById('statAlgo').textContent = algo.toUpperCase();
+  document.getElementById('statAlgo').className = `stat-val ${algo === 'dfs' ? 'accent1' : algo === 'bfs' ? 'accent2' : 'accent5'}`;
+  resetAll();
+}
+
+function resetAll() {
+  clearInterval(autoTimer);
+  autoTimer = null;
+  isRunning = false;
+  steps = [];
+  currentStep = -1;
+  resetVisuals();
+  document.getElementById('visitOrder').textContent = 'لم تبدأ...';
+  document.getElementById('visitOrder').classList.add('empty');
+  document.getElementById('statStep').textContent = '0';
+  document.getElementById('statCurrent').textContent = '-';
+  document.getElementById('statVisited').textContent = `0 / ${TOTAL_NODES}`;
+  document.getElementById('progressBar').style.width = '0%';
+  document.getElementById('dsItems').innerHTML = '';
+  document.getElementById('logWrap').innerHTML = '<div class="log-row"><span class="log-step">[0]</span><span class="log-msg info">جاهز... اختر خوارزمية واضغط تشغيل</span></div>';
+  document.getElementById('btnPlay').disabled = false;
+  document.getElementById('btnStep').disabled = false;
+  document.getElementById('btnPause').disabled = true;
+}
+
+function initSteps() {
+  if (steps.length === 0) {
+    if (currentAlgo === 'dfs') steps = buildDFSSteps();
+    else if (currentAlgo === 'bfs') steps = buildBFSSteps();
+    else steps = buildDijkstraSteps(0);
+  }
+}
+
+function doStep() {
+  initSteps();
+  if (currentStep >= steps.length - 1) return;
+  currentStep++;
+  applyStep(steps[currentStep]);
+  if (currentStep >= steps.length - 1) {
+    document.getElementById('btnPlay').disabled = true;
+    document.getElementById('btnStep').disabled = true;
+  }
+}
+
+function getDelay() {
+  const s = parseInt(document.getElementById('speedRange').value);
+  return Math.round(1600 - s * 140);
+}
+
+function runAuto() {
+  if (isRunning) return;
+  initSteps();
+  if (currentStep >= steps.length - 1) { resetAll(); setTimeout(runAuto, 100); return; }
+  isRunning = true;
+  document.getElementById('btnPlay').disabled = true;
+  document.getElementById('btnPause').disabled = false;
+
+  function tick() {
+    if (!isRunning || currentStep >= steps.length - 1) {
+      isRunning = false;
+      document.getElementById('btnPause').disabled = true;
+      return;
+    }
+    doStep();
+    autoTimer = setTimeout(tick, getDelay());
+  }
+  tick();
+}
+
+function pause() {
+  isRunning = false;
+  clearTimeout(autoTimer);
+  document.getElementById('btnPlay').disabled = false;
+  document.getElementById('btnPause').disabled = true;
+}
+
+// Speed label
+document.getElementById('speedRange').addEventListener('input', function() {
+  document.getElementById('speedLabel').textContent = this.value;
+});
+
+// ═══════════════════════════════════════════════════════════════
+// LOG
+// ═══════════════════════════════════════════════════════════════
+function addLog(step, msg, type) {
+  const wrap = document.getElementById('logWrap');
+  const row = document.createElement('div');
+  row.className = 'log-row';
+  row.innerHTML = `<span class="log-step">[${step}]</span><span class="log-msg ${type}">${msg}</span>`;
+  wrap.appendChild(row);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TOOLTIP
+// ═══════════════════════════════════════════════════════════════
+function showTooltip(node, evt) {
+  const neighbors = adjList[node.id].map(e => `${NODES[e.to].label}(${e.w})`).join(', ');
+  const deg = adjList[node.id].length;
+  const tip = document.getElementById('tooltip');
+  tip.innerHTML = `<strong>${node.label}</strong><br>الدرجة: ${deg}<br>الجيران: ${neighbors}`;
+  tip.style.opacity = '1';
+  tip.style.left = (evt.clientX + 12) + 'px';
+  tip.style.top  = (evt.clientY - 10) + 'px';
+}
+function hideTooltip() {
+  document.getElementById('tooltip').style.opacity = '0';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+initSVG();
+</script>
+</body>
+</html>
